@@ -237,9 +237,8 @@ async function handleFilesOnly(
       logger.info(
         "Please specify a valid Git repository path as the first argument",
       );
-    } else {
-      throw error;
     }
+    throw error;
   }
 }
 

@@ -63,6 +63,41 @@ Deno.test("Main CLI - argument validation", async (t) => {
   });
 });
 
+Deno.test("Main CLI - files-only rejects a non-Git repository", async (t) => {
+  const dir = await Deno.makeTempDir({ prefix: "claude-cleaner-main-non-git-" });
+  const marker = "ISSUE39_FILES_ONLY_EXIT_STATUS_REGRESSION_FAILURE";
+
+  try {
+    const testCases = [
+      { label: "dry-run", args: [dir, "--files-only"] },
+      { label: "execute", args: [dir, "--files-only", "--execute"] },
+    ];
+    const results = await Promise.all(
+      testCases.map(async (testCase) => ({
+        ...testCase,
+        result: await runCli(testCase.args),
+      })),
+    );
+
+    for (const testCase of results) {
+      await t.step(`${testCase.label} returns a failing exit status`, () => {
+        const { result } = testCase;
+        assertStringIncludes(result.stderr, "Not a Git repository");
+        assertStringIncludes(
+          result.stdout,
+          "Please specify a valid Git repository path as the first argument",
+        );
+        assert(
+          !result.success,
+          `${marker}: ${testCase.label} exited ${result.code} after NOT_GIT_REPO; expected nonzero`,
+        );
+      });
+    }
+  } finally {
+    await Deno.remove(dir, { recursive: true });
+  }
+});
+
 Deno.test("Main CLI - help and version", async (t) => {
   await t.step("--help lists the public options and hides the internal marker", async () => {
     const result = await runCli(["--help"]);
